@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10192b">
+  <title>Treasure Hunters</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #10192b;
+      --panel: #202e47;
+      --panel-light: #2b3b57;
+      --gold: #f5c653;
+      --gold-deep: #bd8124;
+      --text: #f4f6fa;
+      --muted: #aab6ca;
+      --green: #57c99b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 42% 20%, #1c2b44 0%, var(--page) 62%);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    .app { max-width: 1120px; margin: 0 auto; padding: 26px 22px 32px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px; }
+    h1 { margin:0; font-size:clamp(1.55rem, 4vw, 2.15rem); letter-spacing:.02em; }
+    .subtitle { margin:6px 0 0; color:var(--muted); font-size:.95rem; }
+    .event-pill { border:1px solid #765e2f; background:#332a1b; color:#ffdf8a; border-radius:999px; padding:8px 12px; white-space:nowrap; font-size:.82rem; }
+    .layout { display:grid; grid-template-columns:minmax(0, 1fr) 320px; gap:20px; align-items:stretch; }
+    .play-panel, .collection-panel { background:rgba(32,46,71,.95); border:1px solid #354561; border-radius:20px; box-shadow:0 18px 48px #0003; }
+    .play-panel { min-height:570px; padding:22px; display:flex; flex-direction:column; align-items:center; }
+    .toolbar { width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .toggle, .reset {
+      border:0; border-radius:11px; cursor:pointer; font-weight:750; transition:transform .15s, filter .15s;
+    }
+    .toggle { padding:12px 16px; background:#52627a; color:white; }
+    .toggle.active { background:#bd891f; color:#1e1720; box-shadow:0 0 22px #f5c65344; }
+    .toggle:hover, .reset:hover, .chest-button:hover { filter:brightness(1.1); transform:translateY(-1px); }
+    .odds-note { color:var(--muted); font-size:.78rem; text-align:right; }
+    .sea { flex:1; min-height:290px; display:grid; place-items:center; width:100%; position:relative; }
+    .chest-button { position:relative; width:min(270px, 72vw); height:190px; border:0; padding:0; background:transparent; cursor:pointer; transition:transform .18s; filter:drop-shadow(0 18px 18px #0005); }
+    .chest-button:active { transform:scale(.96); }
+    .chest-base { position:absolute; left:4%; right:4%; bottom:2%; height:65%; border-radius:10px 10px 20px 20px; background:linear-gradient(110deg,#7b431f,#a85c2a 50%,#78401f); border:3px solid #d69a45; }
+    .chest-lid { position:absolute; left:4%; right:4%; top:8%; height:40%; border-radius:48% 48% 16px 16px / 65% 65% 16px 16px; background:linear-gradient(180deg,#d99a45,#b86e30); border:3px solid #efbd64; z-index:2; }
+    .chest-band { position:absolute; z-index:3; left:44%; top:36%; width:12%; height:38%; border-radius:5px; background:linear-gradient(90deg,#f2cd57,#ffe992,#dba934); box-shadow:0 0 12px #ffdf75aa; }
+    .chest-button:focus-visible, button:focus-visible, input:focus-visible { outline:3px solid #fff1b5; outline-offset:4px; }
+    .instruction { color:var(--gold); font-weight:800; letter-spacing:.14em; margin-top:-8px; }
+    .result { min-height:54px; width:100%; display:grid; place-items:center; text-align:center; font-weight:700; padding:10px; color:#fff; }
+    .result.empty { color:#b7c2d5; }
+    .result.win { color:#ffdf8a; }
+    .result-banner { position:absolute; z-index:5; top:22%; left:50%; transform:translate(-50%,-14px) scale(.92); width:min(540px,92%); text-align:center; padding:16px 14px; border:2px solid #ffe496; border-radius:16px; color:#fff; background:linear-gradient(120deg,#9d6721,#d5a32d,#9a6220); box-shadow:0 12px 45px #0008,0 0 32px #ffd45a88; font-weight:900; animation:reveal .45s cubic-bezier(.2,.85,.25,1.2) forwards, glow 1.1s ease-in-out .45s infinite alternate; }
+    .result-banner.gold { background:linear-gradient(120deg,#9d6721,#edc94c,#9a6220); }
+    .result-banner.pirate { background:linear-gradient(120deg,#542878,#9d54bc,#542878); }
+    .result-banner.vehicle { background:linear-gradient(120deg,#174d73,#278ec1,#174d73); }
+    .result-banner.gizmo { background:linear-gradient(120deg,#176344,#36a979,#176344); }
+    @keyframes reveal { to { transform:translate(-50%,0) scale(1); } }
+    @keyframes glow { from { box-shadow:0 12px 35px #0007,0 0 18px #ffd45a66; } to { box-shadow:0 12px 35px #0007,0 0 38px #ffd45acc; } }
+    .status { width:100%; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid #3b4b65; padding-top:12px; color:var(--muted); font-size:.88rem; }
+    .status strong { color:var(--gold); }
+    .collection-panel { padding:20px; }
+    .collection-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+    h2 { font-size:1.12rem; color:var(--gold); margin:0; letter-spacing:.08em; }
+    .reset { background:transparent; border:1px solid #586982; color:var(--muted); padding:7px 10px; font-size:.76rem; }
+    .category { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid #3a4961; font-size:.92rem; }
+    .category span:last-child { color:#fff; font-weight:800; font-variant-numeric:tabular-nums; }
+    .gizmos { margin-top:17px; }
+    .gizmos h3 { color:var(--gold); font-size:.9rem; margin:0 0 9px; }
+    .gizmo-total { color:var(--muted); font-size:.84rem; margin-bottom:8px; }
+    .gizmo-row { display:flex; justify-content:space-between; gap:12px; padding:4px 0; color:#dbe2ef; font-size:.81rem; }
+    .odds-details { margin-top:16px; border-top:1px solid #3a4961; padding-top:12px; }
+    .odds-details summary { cursor:pointer; color:var(--muted); font-size:.84rem; }
+    .odds-details ul { list-style:none; padding:6px 0 0; margin:0; color:#d4dceb; font-size:.78rem; line-height:1.8; }
+    .admin-area { margin-top:20px; width:100%; display:flex; justify-content:flex-start; }
+    .admin-input { width:190px; padding:5px 7px; border:1px solid transparent; border-radius:6px; color:var(--page); background:var(--page); caret-color:var(--gold); font-size:.76rem; }
+    .admin-input::placeholder { color:var(--page); }
+    .admin-input:focus { border-color:#64738a; color:#e8edf5; background:#18243a; outline:2px solid #64738a; }
+    .admin-status { min-height:18px; margin-left:8px; color:var(--page); font-size:.75rem; }
+    .admin-input:focus ~ .admin-status { color:#ff9b9b; }
+    footer { text-align:center; color:#77859b; font-size:.75rem; margin-top:18px; }
+    @media (max-width:760px) {
+      .app { padding:18px 14px 24px; }
+      header { align-items:flex-start; flex-direction:column; margin-bottom:16px; }
+      .layout { grid-template-columns:1fr; }
+      .play-panel { min-height:490px; padding:16px; }
+      .collection-panel { padding:17px; }
+      .sea { min-height:265px; }
+      .odds-note { max-width:135px; }
+      .result-banner { top:19%; font-size:.92rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>Treasure Hunters</h1>
+        <p class="subtitle">Open the chest, discover rewards, complete your collection.</p>
+      </div>
+      <div class="event-pill">GOLDEN WEEK EVENT</div>
+    </header>
+
+    <div class="layout">
+      <section class="play-panel" aria-label="Treasure chest game">
+        <div class="toolbar">
+          <button class="toggle" id="hoursButton" type="button" aria-pressed="false">Treasure Hours: OFF</button>
+          <div class="odds-note">Treasure Hours boosts<br>gold, shop, and vehicle odds</div>
+        </div>
+
+        <div class="sea">
+          <button class="chest-button" id="chestButton" type="button" aria-label="Open the treasure chest">
+            <span class="chest-lid"></span>
+            <span class="chest-base"></span>
+            <span class="chest-band"></span>
+          </button>
+          <div id="rewardBanner" class="result-banner" hidden aria-live="polite"></div>
+        </div>
+        <div class="instruction">TAP THE CHEST</div>
+        <div class="result" id="result" aria-live="polite">Tap the chest to try your luck!</div>
+        <div class="status">
+          <span id="hoursStatus">Treasure Hours are off</span>
+          <span>Rewards saved on this device</span>
+        </div>
+        <div class="admin-area">
+          <input id="adminInput" class="admin-input" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Admin hashtag command" placeholder="Admin hashtag">
+          <span class="admin-status" id="adminStatus" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <aside class="collection-panel" aria-label="Reward collection">
+        <div class="collection-head">
+          <h2>COLLECTION</h2>
+          <button class="reset" id="resetButton" type="button">Reset</button>
+        </div>
+        <div id="scoreboard"></div>
+        <section class="gizmos">
+          <h3>Gizmos found</h3>
+          <div class="gizmo-total" id="gizmoTotal">Total: 0</div>
+          <div id="gizmoList"></div>
+        </section>
+        <details class="odds-details">
+          <summary>View base odds</summary>
+          <ul id="oddsList"></ul>
+        </details>
+      </aside>
+    </div>
+    <footer>Fan-made mini-game. Reward names and odds are game data for this project.</footer>
+  </main>
+
+  <script>
+    const rewards = [
+      { name: "Solid Gold A$AP Rocky", category: "Gold Skins" },
+      { name: "Solid Gold Captain X", category: "Gold Skins" },
+      { name: "Solid Gold Lil Uzi Vert", category: "Gold Skins" },
+      { name: "Solid Gold Miku", category: "Gold Skins" },
+      { name: "Solid Gold Teto", category: "Gold Skins" },
+
+      { name: "Gold G-Wagon - Sleek Decal", category: "Vehicles" },
+      { name: "G-Wagon - Golden Llama Decal", category: "Vehicles" },
+      { name: "Chevrolet Corvette", category: "Vehicles" },
+      { name: "Cadillac CT5 Blackwing", category: "Vehicles" },
+      { name: "Lamborghini Urus SE", category: "Vehicles" },
+
+      { name: "Ice Breaker", category: "Pickaxes and Back Blings" },
+      { name: "Star Wand", category: "Pickaxes and Back Blings" },
+      { name: "FNCS Ice Breaker", category: "Pickaxes and Back Blings" },
+      { name: "FNCS Star Wand", category: "Pickaxes and Back Blings" },
+      { name: "Driver", category: "Pickaxes and Back Blings" },
+      { name: "Neymar Jr. Back Bling", category: "Pickaxes and Back Blings" },
+      { name: "Loki Back Bling", category: "Pickaxes and Back Blings" },
+      { name: "Captain X Back Bling", category: "Pickaxes and Back Blings" },
+      { name: "Jonesy Back Bling", category: "Pickaxes and Back Blings" },
+      { name: "Peely Back Bling", category: "Pickaxes and Back Blings" },
+
+      { name: "Jones and the Straw Hats", category: "Loading Screens" },
+      { name: "X Marks the Spot", category: "Loading Screens" },
+      { name: "Jonesy and Hope", category: "Loading Screens" },
+      { name: "Chapter 8 Loading Screen", category: "Loading Screens" },
+      { name: "Golden Road Trip", category: "Loading Screens" },
+
+      { name: "Sunflower", category: "Jam Tracks" },
+      { name: "Love Me Not", category: "Jam Tracks" },
+      { name: "Love Me Not - Lil Uzi Vert", category: "Jam Tracks" },
+      { name: "A$AP Rocky Jam Track", category: "Jam Tracks" },
+      { name: "We Don't Go - BIA", category: "Jam Tracks" },
+      { name: "One Piece VR Song", category: "Jam Tracks" },
+
+      { name: "Extraction Accelerator", category: "Gizmos", repeatable: true },
+      { name: "Golden Firework", category: "Gizmos", repeatable: true },
+      { name: "Portable Extractor", category: "Gizmos", repeatable: true },
+      { name: "Sprite Locator", category: "Gizmos", repeatable: true },
+      { name: "Lucky Locator", category: "Gizmos", repeatable: true },
+
+      { name: "Fire Token", category: "Pirate Shop Access" }
+    ];
+
+    const categoryOdds = {
+      "Gold Skins": 1 / 1562500,
+      "Pirate Shop Access": 1 / 137500,
+      "Vehicles": 1 / 7813,
+      "Pickaxes and Back Blings": 1 / 568,
+      "Jam Tracks": 1 / 391,
+      "Loading Screens": 1 / 272,
+      "Gizmos": 1 / 127
+    };
+    const multipliers = {
+      "Gold Skins": 7.5,
+      "Pirate Shop Access": 1.5,
+      "Vehicles": 10
+    };
+    const categoryLabels = [
+      ["Gold Skins", "Gold Skins"],
+      ["Vehicles", "Vehicles"],
+      ["Pickaxes and Back Blings", "Pickaxes / Back Blings"],
+      ["Loading Screens", "Loading Screens"],
+      ["Jam Tracks", "Jam Tracks"],
+      ["Pirate Shop Access", "Pirate Shop Access"]
+    ];
+
+    const loadState = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("treasureHuntersState") || "{}");
+        return {
+          collected: new Set(Array.isArray(saved.collected) ? saved.collected : []),
+          gizmoCounts: saved.gizmoCounts && typeof saved.gizmoCounts === "object" ? saved.gizmoCounts : {},
+          treasureHours: Boolean(saved.treasureHours)
+        };
+      } catch {
+        return { collected: new Set(), gizmoCounts: {}, treasureHours: false };
+      }
+    };
+
+    const savedState = loadState();
+    let collected = savedState.collected;
+    let gizmoCounts = savedState.gizmoCounts;
+    let treasureHours = savedState.treasureHours;
+    let adminMode = false;
+    let animationTimer = null;
+
+    const result = document.getElementById("result");
+    const banner = document.getElementById("rewardBanner");
+    const hoursButton = document.getElementById("hoursButton");
+    const hoursStatus = document.getElementById("hoursStatus");
+    const adminInput = document.getElementById("adminInput");
+
+    function saveState() {
+      try {
+        localStorage.setItem("treasureHuntersState", JSON.stringify({
+          collected: [...collected], gizmoCounts, treasureHours
+        }));
+      } catch {
+        // The game still works if this browser blocks local storage.
+      }
+    }
+
+    function availableRewards(category) {
+      return rewards.filter(item => item.category === category &&
+        (item.repeatable || !collected.has(item.name)));
+    }
+
+    function chooseReward() {
+      const availableCategories = Object.keys(categoryOdds).filter(category => availableRewards(category).length > 0);
+      let roll = Math.random();
+      for (const category of availableCategories) {
+        let chance = categoryOdds[category];
+        if (treasureHours) chance *= multipliers[category] || 1;
+        if (roll < chance) {
+          const choices = availableRewards(category);
+          return choices[Math.floor(Math.random() * choices.length)];
+        }
+        roll -= chance;
+      }
+      return null;
+    }
+
+    function showReward(item, isAdmin = false) {
+      const isPirate = item.category === "Pirate Shop Access";
+      result.textContent = isPirate
+        ? `${isAdmin ? "Admin Mode: " : ""}You found PIRATE SHOP ACCESS!`
+        : `You found: ${item.name}!`;
+      result.className = "result win";
+      banner.textContent = isPirate ? "PIRATE SHOP ACCESS!" : `YOU FOUND: ${item.name}`;
+      banner.className = "result-banner";
+      if (item.category === "Gold Skins") banner.classList.add("gold");
+      if (item.category === "Pirate Shop Access") banner.classList.add("pirate");
+      if (item.category === "Vehicles") banner.classList.add("vehicle");
+      if (item.category === "Gizmos") banner.classList.add("gizmo");
+      banner.hidden = false;
+      clearTimeout(animationTimer);
+      animationTimer = setTimeout(() => { banner.hidden = true; }, 2600);
+    }
+
+    function updateUI() {
+      hoursButton.textContent = `Treasure Hours: ${treasureHours ? "ON" : "OFF"}`;
+      hoursButton.classList.toggle("active", treasureHours);
+      hoursButton.setAttribute("aria-pressed", String(treasureHours));
+      hoursStatus.textContent = treasureHours ? "Treasure Hours are active" : "Treasure Hours are off";
+
+      const scoreboard = document.getElementById("scoreboard");
+      scoreboard.replaceChildren();
+      for (const [category, label] of categoryLabels) {
+        const total = rewards.filter(item => item.category === category).length;
+        const found = rewards.filter(item => item.category === category && collected.has(item.name)).length;
+        const row = document.createElement("div");
+        row.className = "category";
+        const name = document.createElement("span");
+        const count = document.createElement("span");
+        name.textContent = label;
+        count.textContent = `${found}/${total}`;
+        row.append(name, count);
+        scoreboard.append(row);
+      }
+
+      const totalGizmos = Object.values(gizmoCounts).reduce((sum, n) => sum + n, 0);
+      document.getElementById("gizmoTotal").textContent = `Total: ${totalGizmos}`;
+      const gizmoList = document.getElementById("gizmoList");
+      gizmoList.replaceChildren();
+      for (const item of rewards.filter(item => item.category === "Gizmos")) {
+        const row = document.createElement("div");
+        row.className = "gizmo-row";
+        const name = document.createElement("span");
+        const count = document.createElement("strong");
+        name.textContent = item.name;
+        count.textContent = String(gizmoCounts[item.name] || 0);
+        row.append(name, count);
+        gizmoList.append(row);
+      }
+      saveState();
+    }
+
+    function showEmpty() {
+      result.textContent = "The chest was empty this time!";
+      result.className = "result empty";
+      banner.hidden = true;
+      clearTimeout(animationTimer);
+    }
+
+    document.getElementById("chestButton").addEventListener("click", () => {
+      if (adminMode) {
+        const token = rewards.find(item => item.category === "Pirate Shop Access");
+        collected.add(token.name);
+        showReward(token, true);
+        updateUI();
+        return;
+      }
+
+      const reward = chooseReward();
+      if (!reward) {
+        showEmpty();
+        return;
+      }
+
+      if (reward.repeatable) {
+        gizmoCounts[reward.name] = (gizmoCounts[reward.name] || 0) + 1;
+      } else {
+        collected.add(reward.name);
+      }
+      showReward(reward);
+      updateUI();
+    });
+
+    hoursButton.addEventListener("click", () => {
+      treasureHours = !treasureHours;
+      updateUI();
+    });
+
+    adminInput.addEventListener("keydown", event => {
+      if (event.key !== "Enter") return;
+      const command = adminInput.value.trim().toLowerCase();
+      const adminStatus = document.getElementById("adminStatus");
+      if (command === "#admin") {
+        adminMode = true;
+        adminStatus.textContent = "Admin on";
+        result.textContent = "Admin Mode ON - each chest gives Pirate Shop Access.";
+        result.className = "result";
+      } else if (command === "#admin off") {
+        adminMode = false;
+        adminStatus.textContent = "Admin off";
+        result.textContent = "Admin Mode OFF - normal odds restored.";
+        result.className = "result";
+      }
+      adminInput.value = "";
+      adminInput.blur();
+    });
+
+    document.getElementById("resetButton").addEventListener("click", () => {
+      if (!window.confirm("Reset your collected rewards and Gizmo counts on this device?")) return;
+      collected = new Set();
+      gizmoCounts = {};
+      updateUI();
+      result.textContent = "Collection reset. Tap the chest to try your luck!";
+      result.className = "result";
+      banner.hidden = true;
+    });
+
+    const oddsList = document.getElementById("oddsList");
+    for (const [category, odds] of Object.entries(categoryOdds)) {
+      const item = document.createElement("li");
+      const denominator = Math.round(1 / odds).toLocaleString("en-US");
+      item.textContent = `${category}: 1 in ${denominator}`;
+      oddsList.append(item);
+    }
+
+    updateUI();
+  </script>
+</body>
+</html>
